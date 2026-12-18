@@ -138,7 +138,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
                 newOptions.disableClusteringAtZoom ||
             oldOptions.size != newOptions.size ||
             oldOptions.alignment != newOptions.alignment ||
-            oldOptions.computeSize != newOptions.computeSize;
+            oldOptions.computeSize != newOptions.computeSize ||
+            oldOptions.useBarycenter != newOptions.useBarycenter;
 
     if (markersOrClusteringChanged) {
       spiderfyCluster = null;
@@ -160,6 +161,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       mapCalculator: _mapCalculator,
       predefinedSize: widget.options.size,
       computeSize: widget.options.computeSize,
+      useBarycenter: widget.options.useBarycenter,
       minZoom: _minZoom,
       maxZoom: _maxZoom,
       maxClusterRadius: widget.options.maxClusterRadius,
@@ -388,7 +390,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       _addClusterClosingLayer(clusterNode, layers);
     } else if (_zoomingIn &&
         parent != null &&
-        parent.bounds.center != clusterNode.bounds.center) {
+        parent.point != clusterNode.point) {
       _addClusterOpeningLayer(clusterNode, layers);
     } else if (_isSpiderfyCluster(clusterNode)) {
       spiderfyLayers.addAll(_buildSpiderfyCluster(clusterNode, _currentZoom));
@@ -578,7 +580,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     );
     final points = _generatePointSpiderfy(
       cluster.markers.length,
-      _mapCalculator.getPixelFromPoint(cluster.bounds.center),
+      _mapCalculator.getPixelFromPoint(cluster.point),
     );
 
     for (var i = 0; i < cluster.markers.length; i++) {

@@ -1,3 +1,7 @@
+## [8.4.1] - 18/12/2026
+
+- feat: add `useBarycenter` option to place cluster icons at marker average (#249)
+
 ## [8.4.0] - 18/12/2026
 
 - fix: null-check cluster parent during zoom-in animation (#250)

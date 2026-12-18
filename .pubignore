@@ -1,0 +1,42 @@
+# When .pubignore exists, pub ignores .gitignore — keep both sets here.
+
+# Large demo asset — linked from README on GitHub, not needed on pub.dev
+example.gif
+
+# Build / tooling caches
+build/
+**/build/
+.dart_tool/
+**/.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub/
+.pub-cache/
+coverage/
+*.lock
+
+# Local tooling / CI / security models
+.claude/
+.cursor/
+ThreatDragonModels/
+.github/
+.travis.yml
+makefile
+.metadata
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Android / iOS generated & local
+**/android/.gradle/
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/ios/**/Pods/
+**/ios/**/xcuserdata/
+**/ios/.generated/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Runner/GeneratedPluginRegistrant.*

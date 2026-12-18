@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 class _Derived {
   final markerNodes = <MarkerNode>[];
   late final LatLngBounds? bounds;
+  late final LatLng? barycenter;
   late final List<Marker> markers;
   late final Size? size;
 
@@ -41,6 +42,19 @@ class _Derived {
         : LatLngBounds.fromPoints(List<LatLng>.generate(
             markerNodes.length, (index) => markerNodes[index].point));
 
+    if (markerNodes.isEmpty) {
+      barycenter = null;
+    } else {
+      var lat = 0.0;
+      var lng = 0.0;
+      for (final node in markerNodes) {
+        lat += node.point.latitude;
+        lng += node.point.longitude;
+      }
+      final count = markerNodes.length;
+      barycenter = LatLng(lat / count, lng / count);
+    }
+
     markers = markerNodes.map((m) => m.marker).toList();
     size = computeSize?.call(markers);
   }
@@ -51,6 +65,7 @@ class MarkerClusterNode extends MarkerOrClusterNode {
   final Alignment? alignment;
   final Size predefinedSize;
   final Size Function(List<Marker>)? computeSize;
+  final bool useBarycenter;
   final children = <MarkerOrClusterNode>[];
 
   late _Derived _derived;
@@ -60,6 +75,7 @@ class MarkerClusterNode extends MarkerOrClusterNode {
     required this.alignment,
     required this.predefinedSize,
     this.computeSize,
+    this.useBarycenter = false,
   }) : super(parent: null) {
     _derived = _Derived(children, computeSize, recursively: false);
   }
@@ -75,6 +91,17 @@ class MarkerClusterNode extends MarkerOrClusterNode {
   // return null here for nodes that are empty and don't have bounds.
   LatLngBounds get bounds =>
       _derived.bounds ?? LatLngBounds(const LatLng(0, 0), const LatLng(0, 0));
+
+  /// Display / anchor point for the cluster icon.
+  ///
+  /// When [useBarycenter] is true this is the average of marker coordinates;
+  /// otherwise it is [LatLngBounds.center] of [bounds].
+  LatLng get point {
+    if (useBarycenter) {
+      return _derived.barycenter ?? bounds.center;
+    }
+    return bounds.center;
+  }
 
   Size size() => _derived.size ?? predefinedSize;
 
@@ -125,7 +152,7 @@ class MarkerClusterNode extends MarkerOrClusterNode {
 
   @override
   Rect pixelBounds(MapCamera map) {
-    final center = map.projectAtZoom(bounds.center);
+    final center = map.projectAtZoom(point);
     final alignment = this.alignment ?? Alignment.center;
     final size = this.size();
 

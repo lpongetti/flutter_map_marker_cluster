@@ -122,6 +122,13 @@ class MarkerClusterLayerOptions {
   /// A cluster will cover at most this many pixels from its center
   final int maxClusterRadius;
 
+  /// When true, cluster icons are placed at the average of their marker
+  /// coordinates (barycenter) instead of the geometric center of the
+  /// bounding box. Zoom-to-bounds on tap still uses the full [bounds].
+  ///
+  /// Defaults to [false].
+  final bool useBarycenter;
+
   /// Zoom bounds with animation on click cluster
   final bool zoomToBoundsOnClick;
 
@@ -204,6 +211,7 @@ class MarkerClusterLayerOptions {
     this.computeSize,
     this.alignment,
     this.maxClusterRadius = 80,
+    this.useBarycenter = false,
     this.disableClusteringAtZoom = 20,
     this.animationsOptions = const AnimationsOptions(),
     this.padding = EdgeInsets.zero,

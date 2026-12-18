@@ -45,8 +45,8 @@ abstract class Translate {
     MarkerClusterNode clusterNode, {
     LatLng? customPoint,
   }) {
-    final pos = mapCalculator
-        .getPixelFromPoint(customPoint ?? clusterNode.bounds.center);
+    final pos =
+        mapCalculator.getPixelFromPoint(customPoint ?? clusterNode.point);
 
     final calculatedSize = clusterNode.size();
 
@@ -85,7 +85,7 @@ class AnimatedTranslate extends Translate {
         newPosition = Translate._getNodePixel(
           mapCalculator,
           from,
-          customPoint: to.bounds.center,
+          customPoint: to.point,
         ) {
     _tween = Tween<Offset>(
       begin: Offset(position.dx, position.dy),
@@ -102,7 +102,7 @@ class AnimatedTranslate extends Translate {
         newPosition = Translate._getNodePixel(
           mapCalculator,
           from,
-          customPoint: to.bounds.center,
+          customPoint: to.point,
         ) {
     _tween = Tween<Offset>(
       begin: Offset(newPosition.dx, newPosition.dy),
@@ -119,7 +119,7 @@ class AnimatedTranslate extends Translate {
   })  : position = Translate._getMarkerPixel(
           mapCalculator,
           marker,
-          customPoint: cluster.bounds.center,
+          customPoint: cluster.point,
         ),
         newPosition = util.removeAlignment(
           point,

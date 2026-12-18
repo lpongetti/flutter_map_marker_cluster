@@ -11,6 +11,7 @@ class ClusterManager {
   final Alignment? alignment;
   final Size predefinedSize;
   final Size Function(List<Marker>)? computeSize;
+  final bool useBarycenter;
   final int minZoom;
 
   final List<DistanceGrid<MarkerClusterNode>> _gridClusters;
@@ -22,6 +23,7 @@ class ClusterManager {
     required this.alignment,
     required this.predefinedSize,
     required this.computeSize,
+    required this.useBarycenter,
     required this.minZoom,
     required List<DistanceGrid<MarkerClusterNode>> gridClusters,
     required List<DistanceGrid<MarkerNode>> gridUnclustered,
@@ -35,6 +37,7 @@ class ClusterManager {
     required Alignment? alignment,
     required Size predefinedSize,
     required Size Function(List<Marker>)? computeSize,
+    required bool useBarycenter,
     required int minZoom,
     required int maxZoom,
     required int maxClusterRadius,
@@ -52,6 +55,7 @@ class ClusterManager {
       zoom: minZoom - 1,
       predefinedSize: predefinedSize,
       computeSize: computeSize,
+      useBarycenter: useBarycenter,
     );
 
     return ClusterManager._(
@@ -59,6 +63,7 @@ class ClusterManager {
       mapCalculator: mapCalculator,
       predefinedSize: predefinedSize,
       computeSize: computeSize,
+      useBarycenter: useBarycenter,
       minZoom: minZoom,
       gridClusters: gridClusters,
       gridUnclustered: gridUnclustered,
@@ -91,6 +96,7 @@ class ClusterManager {
             alignment: alignment,
             predefinedSize: predefinedSize,
             computeSize: computeSize,
+            useBarycenter: useBarycenter,
           )
             ..addChild(closest, closest.point)
             ..addChild(marker, closest.point);
@@ -98,7 +104,7 @@ class ClusterManager {
           _gridClusters[zoom - minZoom].addObject(
             newCluster,
             mapCalculator.project(
-              newCluster.bounds.center,
+              newCluster.point,
               zoom: zoom.toDouble(),
             ),
           );
@@ -111,10 +117,11 @@ class ClusterManager {
               alignment: alignment,
               predefinedSize: predefinedSize,
               computeSize: computeSize,
+              useBarycenter: useBarycenter,
             );
             newParent.addChild(
               lastParent,
-              lastParent.bounds.center,
+              lastParent.point,
             );
             lastParent = newParent;
             _gridClusters[z - minZoom].addObject(
@@ -125,7 +132,7 @@ class ClusterManager {
               ),
             );
           }
-          parent.addChild(lastParent, lastParent.bounds.center);
+          parent.addChild(lastParent, lastParent.point);
 
           _removeFromNewPosToMyPosGridUnclustered(closest, zoom, minZoom);
           return;
