@@ -1,3 +1,12 @@
+## [8.4.0] - 18/12/2026
+
+- fix: null-check cluster parent during zoom-in animation (#250)
+- fix: avoid zoom animation cascade that freezes the map on rapid pinch (#245)
+- fix: call onMarkerHoverEnter/Exit independently of onMarkerTap
+- fix: cancel delayed hover popup timer on exit/dispose
+- chore: support flutter_map 8.4 (Marker.useDimensionsInMeters)
+- chore: migrate imports to material_ui
+
 ## [8.2.2] - 23/09/2025
 
 - Merge pull request #239 from MaximeRougieux/master

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:flutter_map_marker_cluster/src/cluster_manager.dart';
@@ -44,6 +46,11 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   late AnimationController _fitBoundController;
   late AnimationController _centerMarkerController;
   late AnimationController _spiderfyController;
+
+  /// Bumps when a zoom animation is cancelled/restarted so stale `.then`
+  /// callbacks from previous `forward()` calls are ignored.
+  int _zoomAnimationGeneration = 0;
+  Timer? _hoverPopupTimer;
 
   PolygonLayer? _polygon;
   MarkerClusterNode? spiderfyCluster;
@@ -108,6 +115,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
   @override
   void dispose() {
+    _hoverPopupTimer?.cancel();
     _zoomController.dispose();
     _fitBoundController.dispose();
     _centerMarkerController.dispose();
@@ -216,28 +224,32 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
     if (widget.options.popupOptions != null) {
       final popupOptions = widget.options.popupOptions!;
-      enter
-          ? Future.delayed(
-              Duration(
-                  milliseconds: popupOptions.timeToShowPopupOnHover >= 0
-                      ? popupOptions.timeToShowPopupOnHover
-                      : 0), () {
-              if (!mounted) return;
-              final popupState = PopupState.maybeOf(context, listen: false);
-              if (popupState == null) return;
-              popupOptions.markerTapBehavior.apply(
-                PopupSpec.wrap(marker.marker),
-                popupState,
-                popupOptions.popupController,
-              );
-            })
-          : popupOptions.popupController.hideAllPopups();
+      _hoverPopupTimer?.cancel();
+      _hoverPopupTimer = null;
+
+      if (enter) {
+        final delayMs = popupOptions.timeToShowPopupOnHover >= 0
+            ? popupOptions.timeToShowPopupOnHover
+            : 0;
+        _hoverPopupTimer = Timer(Duration(milliseconds: delayMs), () {
+          if (!mounted) return;
+          final popupState = PopupState.maybeOf(context, listen: false);
+          if (popupState == null) return;
+          popupOptions.markerTapBehavior.apply(
+            PopupSpec.wrap(marker.marker),
+            popupState,
+            popupOptions.popupController,
+          );
+        });
+      } else {
+        popupOptions.popupController.hideAllPopups();
+      }
     }
 
-    if (widget.options.onMarkerTap != null) {
-      enter
-          ? widget.options.onMarkerHoverEnter?.call(marker.marker)
-          : widget.options.onMarkerHoverExit?.call(marker.marker);
+    if (enter) {
+      widget.options.onMarkerHoverEnter?.call(marker.marker);
+    } else {
+      widget.options.onMarkerHoverExit?.call(marker.marker);
     }
   }
 
@@ -296,7 +308,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   }
 
   void _addMarkerLayer(MarkerNode markerNode, List<Widget> layers) {
-    if (_zoomingIn && markerNode.parent!.zoom == _previousZoom) {
+    final parent = markerNode.parent;
+    if (_zoomingIn && parent != null && parent.zoom == _previousZoom) {
       _addZoomingInMarkerLayer(markerNode, layers);
     } else {
       layers.add(_buildMarker(
@@ -308,6 +321,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   }
 
   void _addZoomingInMarkerLayer(MarkerNode markerNode, List<Widget> layers) {
+    final parent = markerNode.parent!;
     layers.add(
       _buildMarker(
         marker: markerNode,
@@ -316,7 +330,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
         translate: AnimatedTranslate.fromNewPosToMyPos(
           mapCalculator: _mapCalculator,
           from: markerNode,
-          to: markerNode.parent!,
+          to: parent,
           curve: widget.options.animationsOptions.clusterExpandCurve,
         ),
       ),
@@ -325,9 +339,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     // parent
     layers.add(
       MapWidget(
-        size: markerNode.parent!.size(),
+        size: parent.size(),
         animationController: _zoomController,
-        translate: StaticTranslate(_mapCalculator, markerNode.parent!),
+        translate: StaticTranslate(_mapCalculator, parent),
         rotate: widget.options.rotate != true
             ? null
             : Rotate(
@@ -337,9 +351,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
         fade:
             Fade.fadeOut(curve: widget.options.animationsOptions.fadeOutCurve),
         child: ClusterWidget(
-          cluster: markerNode.parent!,
+          cluster: parent,
           builder: widget.options.builder,
-          onTap: _onClusterTap(markerNode.parent!),
+          onTap: _onClusterTap(parent),
         ),
       ),
     );
@@ -347,10 +361,12 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
   void _addMarkerClusterLayer(MarkerClusterNode clusterNode,
       List<Widget> layers, List<Widget> spiderfyLayers) {
+    final parent = clusterNode.parent;
     if (_zoomingOut && clusterNode.children.length > 1) {
       _addClusterClosingLayer(clusterNode, layers);
     } else if (_zoomingIn &&
-        clusterNode.parent!.bounds.center != clusterNode.bounds.center) {
+        parent != null &&
+        parent.bounds.center != clusterNode.bounds.center) {
       _addClusterOpeningLayer(clusterNode, layers);
     } else if (_isSpiderfyCluster(clusterNode)) {
       spiderfyLayers.addAll(_buildSpiderfyCluster(clusterNode, _currentZoom));
@@ -457,6 +473,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
   void _addClusterOpeningLayer(
       MarkerClusterNode clusterNode, List<Widget> layers) {
+    final parent = clusterNode.parent!;
     // cluster
     layers.add(MapWidget(
       size: clusterNode.size(),
@@ -464,7 +481,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       translate: AnimatedTranslate.fromNewPosToMyPos(
         mapCalculator: _mapCalculator,
         from: clusterNode,
-        to: clusterNode.parent!,
+        to: parent,
         curve: widget.options.animationsOptions.clusterCollapseCurve,
       ),
       rotate: widget.options.rotate != true
@@ -482,9 +499,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     ));
     //parent
     layers.add(MapWidget(
-      size: clusterNode.parent!.size(),
+      size: parent.size(),
       animationController: _zoomController,
-      translate: StaticTranslate(_mapCalculator, clusterNode.parent!),
+      translate: StaticTranslate(_mapCalculator, parent),
       rotate: widget.options.rotate != true
           ? null
           : Rotate(
@@ -493,9 +510,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
             ),
       fade: Fade.fadeOut(curve: widget.options.animationsOptions.fadeOutCurve),
       child: ClusterWidget(
-        cluster: clusterNode.parent!,
+        cluster: parent,
         builder: widget.options.builder,
-        onTap: _onClusterTap(clusterNode.parent!),
+        onTap: _onClusterTap(parent),
       ),
     ));
   }
@@ -568,17 +585,32 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       _previousZoom = _currentZoom;
       _currentZoom = zoom;
 
-      _zoomController
-        ..reset()
-        ..forward().then(
-          (_) {
-            if (mounted) {
+      if (_zoomController.isAnimating) {
+        // Rapid pinch crossed another integer zoom while an animation was
+        // still running. Restarting would cascade and freeze the UI (#245).
+        // Settle at the new zoom with a static render instead.
+        _zoomAnimationGeneration++;
+        _zoomController
+          ..stop()
+          ..value = 1.0;
+        if (widget.options.showPolygon) {
+          _polygon = null;
+        }
+      } else {
+        final generation = ++_zoomAnimationGeneration;
+        _zoomController
+          ..reset()
+          ..forward().then(
+            (_) {
+              if (!mounted || generation != _zoomAnimationGeneration) {
+                return;
+              }
               setState(() {
                 _hidePolygon();
               });
-            }
-          },
-        );
+            },
+          );
+      }
     }
 
     // We bounds so that we only recurse into clusters that stick into a
