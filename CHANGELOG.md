@@ -1,3 +1,7 @@
+## [8.4.2] - 18/12/2026
+
+- feat: add `disableSpiderfyAboveMarkerCount` to skip spiderfy on large clusters (#233)
+
 ## [8.4.1] - 18/12/2026
 
 - feat: add `useBarycenter` option to place cluster icons at marker average (#249)

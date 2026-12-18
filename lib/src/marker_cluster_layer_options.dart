@@ -141,6 +141,14 @@ class MarkerClusterLayerOptions {
   /// If false remove spiderfy effect on tap
   final bool spiderfyCluster;
 
+  /// Disables spiderfy when a cluster contains more markers than this value.
+  ///
+  /// Useful when [zoomToBoundsOnClick] is false and large clusters would
+  /// produce an unusable spiderfy fan. `0` or a negative value means no limit
+  /// (default). Spiderfy still runs when the count is less than or equal to
+  /// this value.
+  final int disableSpiderfyAboveMarkerCount;
+
   /// Increase to increase the distance away that circle spiderfied markers appear from the center
   final int spiderfyCircleRadius;
 
@@ -225,6 +233,7 @@ class MarkerClusterLayerOptions {
     this.circleSpiralSwitchover = 9,
     this.spiderfyShapePositions,
     this.spiderfyCluster = true,
+    this.disableSpiderfyAboveMarkerCount = 0,
     this.polygonOptions = const PolygonOptions(),
     this.showPolygon = true,
     this.onMarkerTap,
@@ -236,4 +245,11 @@ class MarkerClusterLayerOptions {
     this.popupOptions,
     this.markerChildBehavior = false,
   });
+
+  /// Whether spiderfy should run for a cluster with [markerCount] markers.
+  bool canSpiderfy(int markerCount) {
+    if (!spiderfyCluster) return false;
+    if (disableSpiderfyAboveMarkerCount <= 0) return true;
+    return markerCount <= disableSpiderfyAboveMarkerCount;
+  }
 }
