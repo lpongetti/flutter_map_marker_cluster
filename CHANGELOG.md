@@ -4,8 +4,16 @@
 - fix: avoid zoom animation cascade that freezes the map on rapid pinch (#245)
 - fix: call onMarkerHoverEnter/Exit independently of onMarkerTap
 - fix: cancel delayed hover popup timer on exit/dispose
+- fix: fire onMarkersClustered / hide popups once per zoom-out, not every rebuild
+- fix: enable hover MouseRegion when hover callbacks are set (not only popup-on-hover)
+- fix: null-check PopupState on marker tap without PopupScope
+- fix: match spiderfy cluster by identity
+- fix: wire `inside` option to CameraFit.insideBounds
+- fix: rebuild clusters when clustering options change; clear spiderfy/polygon
 - chore: support flutter_map 8.4 (Marker.useDimensionsInMeters)
 - chore: migrate imports to material_ui
+- chore: raise Flutter SDK floor to >=3.47.0 for material_ui
+- docs: update README MapOptions to initialCenter/initialZoom
 
 ## [8.2.2] - 23/09/2025
 

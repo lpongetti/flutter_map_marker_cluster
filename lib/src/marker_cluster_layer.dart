@@ -52,14 +52,18 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   int _zoomAnimationGeneration = 0;
   Timer? _hoverPopupTimer;
 
+  /// Ensures [onMarkersClustered] / popup hide run once per zoom-out animation,
+  /// not on every rebuild while `_zoomingOut`.
+  bool _zoomOutCallbacksFired = false;
+  List<Marker>? _zoomOutMarkersAccum;
+
   PolygonLayer? _polygon;
   MarkerClusterNode? spiderfyCluster;
 
   _MarkerClusterLayerState();
 
   bool _isSpiderfyCluster(MarkerClusterNode cluster) {
-    return spiderfyCluster != null &&
-        spiderfyCluster!.bounds.center == cluster.bounds.center;
+    return identical(spiderfyCluster, cluster);
   }
 
   bool get _animating =>
@@ -125,7 +129,22 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
   @override
   void didUpdateWidget(MarkerClusterLayer oldWidget) {
-    if (oldWidget.options.markers != widget.options.markers) {
+    final oldOptions = oldWidget.options;
+    final newOptions = widget.options;
+    final markersOrClusteringChanged =
+        oldOptions.markers != newOptions.markers ||
+            oldOptions.maxClusterRadius != newOptions.maxClusterRadius ||
+            oldOptions.disableClusteringAtZoom !=
+                newOptions.disableClusteringAtZoom ||
+            oldOptions.size != newOptions.size ||
+            oldOptions.alignment != newOptions.alignment ||
+            oldOptions.computeSize != newOptions.computeSize;
+
+    if (markersOrClusteringChanged) {
+      spiderfyCluster = null;
+      _polygon = null;
+      _hoverPopupTimer?.cancel();
+      _hoverPopupTimer = null;
       _initializeClusterManager();
       _addLayers();
     }
@@ -208,7 +227,10 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
         onTap: _onMarkerTap(marker),
         onDoubleTap: _onMarkerDoubleTap(marker),
         onHover: (bool value) => _onMarkerHover(marker, value),
-        buildOnHover: widget.options.popupOptions?.buildPopupOnHover ?? false,
+        buildOnHover:
+            (widget.options.popupOptions?.buildPopupOnHover ?? false) ||
+                widget.options.onMarkerHoverEnter != null ||
+                widget.options.onMarkerHoverExit != null,
       ),
     );
   }
@@ -222,8 +244,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       return;
     }
 
-    if (widget.options.popupOptions != null) {
-      final popupOptions = widget.options.popupOptions!;
+    final popupOptions = widget.options.popupOptions;
+    if (popupOptions != null && popupOptions.buildPopupOnHover) {
       _hoverPopupTimer?.cancel();
       _hoverPopupTimer = null;
 
@@ -465,6 +487,18 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       }
     }
 
+    if (!_zoomOutCallbacksFired) {
+      (_zoomOutMarkersAccum ??= []).addAll(markersGettingClustered);
+    }
+  }
+
+  void _flushZoomOutCallbacks() {
+    if (_zoomOutCallbacksFired) return;
+    final markersGettingClustered = _zoomOutMarkersAccum;
+    _zoomOutMarkersAccum = null;
+    if (markersGettingClustered == null) return;
+
+    _zoomOutCallbacksFired = true;
     widget.options.popupOptions?.popupController.hidePopupsOnlyFor(
       markersGettingClustered,
     );
@@ -584,6 +618,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     if (zoom < _currentZoom || zoom > _currentZoom) {
       _previousZoom = _currentZoom;
       _currentZoom = zoom;
+      _zoomOutCallbacksFired = false;
+      _zoomOutMarkersAccum = null;
 
       if (_zoomController.isAnimating) {
         // Rapid pinch crossed another integer zoom while an animation was
@@ -648,6 +684,11 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
     // ensures the spiderfy layers markers are on top of other markers and clusters
     layers.addAll(spiderfyLayers);
+
+    if (_zoomingOut) {
+      _flushZoomOutCallbacks();
+    }
+
     return layers;
   }
 
@@ -673,17 +714,21 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       }
 
       final center = widget.mapCamera.center;
-      // CenterZoom dest = widget.mapController.centerZoomFitBounds(
-      //   cluster.bounds,
-      //   options: widget.options.fitBoundsOptions,
-      // );
       final opt = widget.options;
-      MapCamera dest = CameraFit.bounds(
-        bounds: cluster.bounds,
-        padding: opt.padding,
-        maxZoom: opt.maxZoom,
-        forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
-      ).fit(widget.mapCamera);
+      final cameraFit = opt.inside
+          ? CameraFit.insideBounds(
+              bounds: cluster.bounds,
+              padding: opt.padding,
+              maxZoom: opt.maxZoom,
+              forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
+            )
+          : CameraFit.bounds(
+              bounds: cluster.bounds,
+              padding: opt.padding,
+              maxZoom: opt.maxZoom,
+              forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
+            );
+      MapCamera dest = cameraFit.fit(widget.mapCamera);
 
       // check if children can un-cluster
       final cannotDivide = cluster.markers.every((marker) =>
@@ -759,11 +804,14 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
       if (widget.options.popupOptions != null) {
         final popupOptions = widget.options.popupOptions!;
-        popupOptions.markerTapBehavior.apply(
-          PopupSpec.wrap(marker.marker),
-          PopupState.maybeOf(context, listen: false)!,
-          popupOptions.popupController,
-        );
+        final popupState = PopupState.maybeOf(context, listen: false);
+        if (popupState != null) {
+          popupOptions.markerTapBehavior.apply(
+            PopupSpec.wrap(marker.marker),
+            popupState,
+            popupOptions.popupController,
+          );
+        }
       }
 
       widget.options.onMarkerTap?.call(marker.marker);

@@ -100,7 +100,11 @@ class MarkerClusterLayerOptions {
   /// Cluster builder
   final ClusterWidgetBuilder builder;
 
-  /// List of markers
+  /// List of markers.
+  ///
+  /// Compared by identity in [MarkerClusterLayer.didUpdateWidget]. Mutating
+  /// this list in place does not rebuild clusters — pass a new list (or a new
+  /// [MarkerClusterLayerOptions] instance) when markers change.
   final List<Marker> markers;
 
   /// If true markers will be counter rotated to the map rotation
@@ -182,6 +186,9 @@ class MarkerClusterLayerOptions {
 
   final EdgeInsets padding;
   final double maxZoom;
+
+  /// When true, cluster tap uses [CameraFit.insideBounds] instead of
+  /// [CameraFit.bounds].
   final bool inside;
 
   /// By default calculations will return fractional zoom levels.

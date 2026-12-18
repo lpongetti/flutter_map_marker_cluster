@@ -32,14 +32,15 @@ dependencies:
       drawer: buildDrawer(context, ClusteringManyMarkersPage.route),
       body: FlutterMap(
         options: MapOptions(
-          center: LatLng((maxLatLng.latitude + minLatLng.latitude) / 2,
+          initialCenter: LatLng((maxLatLng.latitude + minLatLng.latitude) / 2,
               (maxLatLng.longitude + minLatLng.longitude) / 2),
-          zoom: 6,
+          initialZoom: 6,
           maxZoom: 15,
         ),
         children: <Widget>[
           TileLayer(
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.app',
           ),
           MarkerClusterLayerWidget(
             options: MarkerClusterLayerOptions(
