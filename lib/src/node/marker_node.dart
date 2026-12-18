@@ -31,6 +31,9 @@ class MarkerNode extends MarkerOrClusterNode implements Marker {
   Alignment? get alignment => marker.alignment;
 
   @override
+  BoxConstraints? get useDimensionsInMeters => marker.useDimensionsInMeters;
+
+  @override
   Rect pixelBounds(MapCamera map) {
     final center = map.projectAtZoom(point);
     final alignment = this.alignment ?? Alignment.center;
