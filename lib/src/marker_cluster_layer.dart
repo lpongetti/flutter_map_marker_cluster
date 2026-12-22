@@ -698,6 +698,30 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     return layers;
   }
 
+  CameraFit _cameraFitForCluster(
+    MarkerClusterNode cluster, {
+    double minZoom = 0,
+    double? maxZoom,
+  }) {
+    final opt = widget.options;
+    if (opt.inside) {
+      return CameraFit.insideBounds(
+        bounds: cluster.bounds,
+        padding: opt.padding,
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+        forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
+      );
+    }
+    return CameraFit.bounds(
+      bounds: cluster.bounds,
+      padding: opt.padding,
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+      forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
+    );
+  }
+
   VoidCallback _onClusterTap(MarkerClusterNode cluster) {
     return () async {
       if (_animating) return;
@@ -721,20 +745,10 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
       final center = widget.mapCamera.center;
       final opt = widget.options;
-      final cameraFit = opt.inside
-          ? CameraFit.insideBounds(
-              bounds: cluster.bounds,
-              padding: opt.padding,
-              maxZoom: opt.maxZoom,
-              forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
-            )
-          : CameraFit.bounds(
-              bounds: cluster.bounds,
-              padding: opt.padding,
-              maxZoom: opt.maxZoom,
-              forceIntegerZoomLevel: opt.forceIntegerZoomLevel,
-            );
-      MapCamera dest = cameraFit.fit(widget.mapCamera);
+      MapCamera dest = _cameraFitForCluster(
+        cluster,
+        maxZoom: opt.maxZoom,
+      ).fit(widget.mapCamera);
 
       // check if children can un-cluster
       final cannotDivide = cluster.markers.every((marker) =>
@@ -743,13 +757,15 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
           (dest.zoom == _currentZoom && _currentZoom == opt.maxZoom);
 
       if (cannotDivide) {
-        //dest = CenterZoom(center: dest.center, zoom: _currentZoom.toDouble());
-        dest = MapCamera(
-            crs: dest.crs,
-            center: dest.center,
-            zoom: _currentZoom.toDouble(),
-            rotation: dest.rotation,
-            nonRotatedSize: dest.nonRotatedSize);
+        // Re-fit at the final zoom so padding (pixel offsets) is applied to
+        // the camera that will actually be shown. Reusing the original
+        // dest.center after changing zoom drops part of an asymmetric offset.
+        final finalZoom = _currentZoom.toDouble();
+        dest = _cameraFitForCluster(
+          cluster,
+          minZoom: finalZoom,
+          maxZoom: finalZoom,
+        ).fit(widget.mapCamera);
 
         if (spiderfyCluster != null) {
           if (spiderfyCluster == cluster) {

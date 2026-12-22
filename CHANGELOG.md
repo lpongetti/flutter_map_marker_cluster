@@ -1,3 +1,7 @@
+## [8.4.3] - 22/12/2026
+
+- fix: recompute cluster tap center with padding at the final zoom when the cluster cannot divide (#253)
+
 ## [8.4.2] - 18/12/2026
 
 - feat: add `disableSpiderfyAboveMarkerCount` to skip spiderfy on large clusters (#233)
