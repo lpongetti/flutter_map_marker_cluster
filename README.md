@@ -8,7 +8,7 @@ This is a plugin for the [flutter_map](https://github.com/fleaflet/flutter_map) 
 <div style="text-align: center"><table><tr>
   <td style="text-align: center">
   <a href="https://github.com/lpongetti/flutter_map_marker_cluster/blob/master/example.gif">
-    <img src="https://github.com/lpongetti/flutter_map_marker_cluster/blob/master/example.gif" width="200"/></a>
+    <img src="https://github.com/lpongetti/flutter_map_marker_cluster/blob/master/example.gif" width="240"/></a>
 </td>
 </tr></table></div>
 
@@ -33,56 +33,47 @@ dependencies:
   flutter_map_marker_cluster: ^8.4.4
 ```
 
-Use `MarkerClusterLayerWidget` in the `FlutterMap` `children` list and configure it with `MarkerClusterLayerOptions`.
+Use `MarkerClusterLayerWidget` in the `FlutterMap` `children` list and configure it with `MarkerClusterLayerOptions`. The animation above is the example playground: tap a cluster to zoom in, then tap again until the markers separate.
 
 ```dart
-@override
-Widget build(BuildContext context) {
-  return Scaffold(
-    appBar: AppBar(title: const Text('Clustering Many Markers Page')),
-    drawer: buildDrawer(context, ClusteringManyMarkersPage.route),
-    body: FlutterMap(
-      options: MapOptions(
-        initialCenter: LatLng((maxLatLng.latitude + minLatLng.latitude) / 2,
-            (maxLatLng.longitude + minLatLng.longitude) / 2),
-        initialZoom: 6,
-        maxZoom: 15,
-      ),
-      children: <Widget>[
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.example.app',
-        ),
-        MarkerClusterLayerWidget(
-          options: MarkerClusterLayerOptions(
-            maxClusterRadius: 45,
-            size: const Size(40, 40),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(50),
-            maxZoom: 15,
-            markers: markers,
-            animationsOptions: const AnimationsOptions(
-              maxAnimatedZoomMarkers: 80,
-            ),
-            builder: (context, markers) {
-              return Container(
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: Colors.blue),
-                child: Center(
-                  child: Text(
-                    markers.length.toString(),
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+FlutterMap(
+  options: const MapOptions(
+    initialCenter: LatLng(51.5, -0.09),
+    initialZoom: 5,
+  ),
+  children: [
+    TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.example.app',
     ),
-  );
-}
+    MarkerClusterLayerWidget(
+      options: MarkerClusterLayerOptions(
+        maxClusterRadius: 80,
+        size: const Size(40, 40),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(50),
+        markers: markers,
+        animationsOptions: const AnimationsOptions(
+          maxAnimatedZoomMarkers: 80,
+        ),
+        builder: (context, markers) {
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Colors.blue,
+            ),
+            child: Center(
+              child: Text(
+                markers.length.toString(),
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  ],
+)
 ```
 
 `animationsOptions.maxAnimatedZoomMarkers` skips the zoom expand/collapse animation when too many nodes would animate. The default is `80`. Set it to `0` to always animate. Cluster builders can keep using `markers.length`; the list is a lightweight view over the cluster markers.
@@ -97,7 +88,7 @@ Other options added in the 8.4 line:
 
 ### Run the example
 
-See the `example/` folder for a working example app. The first page is a playground for marker count, clustering, spiderfy, popups, and animation options.
+See the `example/` folder for a working example app. The first page is a playground for marker count, clustering, spiderfy, popups, and animation options. The GIF at the top of this README was recorded from that playground.
 
 ## Supporting Me
 
