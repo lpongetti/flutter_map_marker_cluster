@@ -30,7 +30,7 @@ Drawer buildDrawer(BuildContext context, String currentRoute) {
         ),
         _buildMenuItem(
           context,
-          const Text('Clustering'),
+          const Text('Clustering playground'),
           ClusteringPage.route,
           currentRoute,
         ),

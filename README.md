@@ -50,6 +50,9 @@ dependencies:
               padding: const EdgeInsets.all(50),
               maxZoom: 15,        
               markers: markers,
+              animationsOptions: const AnimationsOptions(
+                maxAnimatedZoomMarkers: 80,
+              ),
               builder: (context, markers) {
                 return Container(
                   decoration: BoxDecoration(
@@ -70,6 +73,8 @@ dependencies:
     );
   }
 ```
+
+`animationsOptions.maxAnimatedZoomMarkers` skips the zoom expand/collapse animation when too many nodes would animate. The default is `80`. Set it to `0` to always animate. Cluster builders can keep using `markers.length`; the list is a lightweight view over the cluster markers.
 
 ### Run the example
 

@@ -60,6 +60,13 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   PolygonLayer? _polygon;
   MarkerClusterNode? spiderfyCluster;
 
+  /// Parents already drawn during the current zoom-in animation frame.
+  final _zoomInAnimationParents = <MarkerClusterNode>{};
+
+  /// Set when a zoom-out transition skipped animation and callbacks still
+  /// need to run after the static render.
+  bool _pendingSkippedZoomOutCallbacks = false;
+
   _MarkerClusterLayerState();
 
   bool _shouldSpiderfy(MarkerClusterNode cluster) {
@@ -150,12 +157,11 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       _polygon = null;
       _hoverPopupTimer?.cancel();
       _hoverPopupTimer = null;
+      _mapCalculator.clearProjectionCache();
       _initializeClusterManager();
       _addLayers();
     }
-    if (oldWidget.mapCamera.pixelOrigin != widget.mapCamera.pixelOrigin) {
-      _mapCalculator = MapCalculator(widget.mapCamera);
-    }
+    _mapCalculator.updateCamera(widget.mapCamera);
     super.didUpdateWidget(oldWidget);
   }
 
@@ -364,7 +370,15 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       ),
     );
 
-    // parent
+    _addZoomInAnimationParent(parent, layers);
+  }
+
+  void _addZoomInAnimationParent(
+    MarkerClusterNode parent,
+    List<Widget> layers,
+  ) {
+    if (!_zoomInAnimationParents.add(parent)) return;
+
     layers.add(
       MapWidget(
         size: parent.size(),
@@ -537,24 +551,7 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
         onTap: _onClusterTap(clusterNode),
       ),
     ));
-    //parent
-    layers.add(MapWidget(
-      size: parent.size(),
-      animationController: _zoomController,
-      translate: StaticTranslate(_mapCalculator, parent),
-      rotate: widget.options.rotate != true
-          ? null
-          : Rotate(
-              angle: -widget.mapCamera.rotationRad,
-              alignment: widget.options.alignment,
-            ),
-      fade: Fade.fadeOut(curve: widget.options.animationsOptions.fadeOutCurve),
-      child: ClusterWidget(
-        cluster: parent,
-        builder: widget.options.builder,
-        onTap: _onClusterTap(parent),
-      ),
-    ));
+    _addZoomInAnimationParent(parent, layers);
   }
 
   List<Widget> _buildSpiderfyCluster(
@@ -618,14 +615,17 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     final zoom = widget.mapCamera.zoom.ceil();
     final layers = <Widget>[];
     final spiderfyLayers = <Widget>[];
+    _zoomInAnimationParents.clear();
 
     if (_polygon != null) layers.add(_polygon!);
 
     if (zoom < _currentZoom || zoom > _currentZoom) {
+      final zoomingOut = zoom < _currentZoom;
       _previousZoom = _currentZoom;
       _currentZoom = zoom;
       _zoomOutCallbacksFired = false;
       _zoomOutMarkersAccum = null;
+      _pendingSkippedZoomOutCallbacks = false;
 
       if (_zoomController.isAnimating) {
         // Rapid pinch crossed another integer zoom while an animation was
@@ -638,6 +638,16 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
         if (widget.options.showPolygon) {
           _polygon = null;
         }
+        _pendingSkippedZoomOutCallbacks = zoomingOut;
+      } else if (_shouldSkipZoomAnimation(zoomingOut: zoomingOut)) {
+        _zoomAnimationGeneration++;
+        _zoomController
+          ..stop()
+          ..value = 1.0;
+        if (widget.options.showPolygon) {
+          _polygon = null;
+        }
+        _pendingSkippedZoomOutCallbacks = zoomingOut;
       } else {
         final generation = ++_zoomAnimationGeneration;
         _zoomController
@@ -673,8 +683,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       // This is the performance critical hot path recursed on every map event!
 
       // Cull markers/clusters that are not on screen.
+      final projected = _mapCalculator.project(layer.point);
       if (!widget.mapCamera.pixelBounds.overlaps(
-        layer.pixelBounds(widget.mapCamera),
+        layer.pixelBoundsFrom(projected),
       )) {
         return;
       }
@@ -693,9 +704,83 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
 
     if (_zoomingOut) {
       _flushZoomOutCallbacks();
+    } else if (_pendingSkippedZoomOutCallbacks) {
+      _pendingSkippedZoomOutCallbacks = false;
+      _collectSkippedZoomOutMarkers(recursionBounds);
+      _flushZoomOutCallbacks();
     }
 
     return layers;
+  }
+
+  bool _shouldSkipZoomAnimation({required bool zoomingOut}) {
+    final limit = widget.options.animationsOptions.maxAnimatedZoomMarkers;
+    if (limit <= 0) return false;
+    return _countAnimatedZoomNodes(zoomingOut: zoomingOut) > limit;
+  }
+
+  int _countAnimatedZoomNodes({required bool zoomingOut}) {
+    var count = 0;
+    final recursionBounds = _extendBounds(
+      widget.mapCamera.visibleBounds,
+      0.5,
+    );
+
+    _clusterManager.recursivelyFromTopClusterLevel(
+      _currentZoom,
+      widget.options.disableClusteringAtZoom,
+      recursionBounds,
+      (MarkerOrClusterNode layer) {
+        final projected = _mapCalculator.project(layer.point);
+        if (!widget.mapCamera.pixelBounds.overlaps(
+          layer.pixelBoundsFrom(projected),
+        )) {
+          return;
+        }
+
+        if (zoomingOut) {
+          if (layer is MarkerClusterNode && layer.children.length > 1) {
+            count += 1 + layer.children.length;
+          }
+        } else if (layer is MarkerNode) {
+          final parent = layer.parent;
+          if (parent != null && parent.zoom == _previousZoom) {
+            count++;
+          }
+        } else if (layer is MarkerClusterNode) {
+          final parent = layer.parent;
+          if (parent != null && parent.point != layer.point) {
+            count++;
+          }
+        }
+      },
+    );
+
+    return count;
+  }
+
+  void _collectSkippedZoomOutMarkers(LatLngBounds recursionBounds) {
+    _clusterManager.recursivelyFromTopClusterLevel(
+      _currentZoom,
+      widget.options.disableClusteringAtZoom,
+      recursionBounds,
+      (MarkerOrClusterNode layer) {
+        if (layer is! MarkerClusterNode || layer.children.length <= 1) {
+          return;
+        }
+        final projected = _mapCalculator.project(layer.point);
+        if (!widget.mapCamera.pixelBounds.overlaps(
+          layer.pixelBoundsFrom(projected),
+        )) {
+          return;
+        }
+        for (final child in layer.children) {
+          if (child is MarkerNode) {
+            (_zoomOutMarkersAccum ??= []).add(child.marker);
+          }
+        }
+      },
+    );
   }
 
   CameraFit _cameraFitForCluster(

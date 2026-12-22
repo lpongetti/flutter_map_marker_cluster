@@ -1,8 +1,32 @@
+import 'dart:collection';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/src/node/marker_node.dart';
 import 'package:flutter_map_marker_cluster/src/node/marker_or_cluster_node.dart';
 import 'package:latlong2/latlong.dart';
+
+/// Unmodifiable view over cluster marker nodes so [List.length] does not
+/// allocate a mapped list of [Marker]s.
+class ClusterMarkerList extends ListBase<Marker> {
+  final List<MarkerNode> _nodes;
+
+  ClusterMarkerList(this._nodes);
+
+  @override
+  int get length => _nodes.length;
+
+  @override
+  set length(int newLength) =>
+      throw UnsupportedError('ClusterMarkerList is unmodifiable');
+
+  @override
+  Marker operator [](int index) => _nodes[index].marker;
+
+  @override
+  void operator []=(int index, Marker value) =>
+      throw UnsupportedError('ClusterMarkerList is unmodifiable');
+}
 
 class _Derived {
   final markerNodes = <MarkerNode>[];
@@ -55,7 +79,9 @@ class _Derived {
       barycenter = LatLng(lat / count, lng / count);
     }
 
-    markers = markerNodes.map((m) => m.marker).toList();
+    markers = computeSize == null
+        ? ClusterMarkerList(markerNodes)
+        : markerNodes.map((m) => m.marker).toList(growable: false);
     size = computeSize?.call(markers);
   }
 }
@@ -83,6 +109,9 @@ class MarkerClusterNode extends MarkerOrClusterNode {
   /// A list of all marker nodex recursively, i.e including child layers.
   List<MarkerNode> get markers => _derived.markerNodes;
 
+  /// Number of markers in this cluster, including nested children.
+  int get markerCount => _derived.markerNodes.length;
+
   /// A list of all Marker widgets recursively, i.e. including child layers.
   List<Marker> get mapMarkers => _derived.markers;
 
@@ -96,6 +125,7 @@ class MarkerClusterNode extends MarkerOrClusterNode {
   ///
   /// When [useBarycenter] is true this is the average of marker coordinates;
   /// otherwise it is [LatLngBounds.center] of [bounds].
+  @override
   LatLng get point {
     if (useBarycenter) {
       return _derived.barycenter ?? bounds.center;
@@ -151,27 +181,14 @@ class MarkerClusterNode extends MarkerOrClusterNode {
   }
 
   @override
-  Rect pixelBounds(MapCamera map) {
-    final center = map.projectAtZoom(point);
+  Rect pixelBounds(MapCamera map) => pixelBoundsFrom(map.projectAtZoom(point));
+
+  @override
+  Rect pixelBoundsFrom(Offset center) {
     final alignment = this.alignment ?? Alignment.center;
     final size = this.size();
-
-    // Calculate offset from center based on alignment
-    final offsetX = size.width * (alignment.x - 1) * 0.5; // -1 to 0 range
-    final offsetY = size.height * (alignment.y - 1) * 0.5; // -1 to 0 range
-
-    // Calculate top-left corner
-    final topLeft = Offset(
-      center.dx + offsetX,
-      center.dy + offsetY,
-    );
-
-    // Calculate bottom-right corner
-    final bottomRight = Offset(
-      topLeft.dx + size.width,
-      topLeft.dy + size.height,
-    );
-
-    return Rect.fromPoints(topLeft, bottomRight);
+    final left = center.dx + size.width * (alignment.x - 1) * 0.5;
+    final top = center.dy + size.height * (alignment.y - 1) * 0.5;
+    return Rect.fromLTWH(left, top, size.width, size.height);
   }
 }

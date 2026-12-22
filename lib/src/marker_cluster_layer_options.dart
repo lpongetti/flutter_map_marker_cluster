@@ -30,6 +30,13 @@ class AnimationsOptions {
   final Curve centerMarkerCurves;
   final Duration spiderfy;
 
+  /// Maximum number of markers/clusters that may animate during a zoom
+  /// transition. When the animated node count exceeds this value, the layer
+  /// switches to a static render.
+  ///
+  /// `0` disables the limit and always animates. Defaults to `80`.
+  final int maxAnimatedZoomMarkers;
+
   const AnimationsOptions({
     this.zoom = const Duration(milliseconds: 500),
     this.fitBound = const Duration(milliseconds: 500),
@@ -42,6 +49,7 @@ class AnimationsOptions {
     this.spiderfy = const Duration(milliseconds: 500),
     this.fitBoundCurves = Curves.fastOutSlowIn,
     this.centerMarkerCurves = Curves.fastOutSlowIn,
+    this.maxAnimatedZoomMarkers = 80,
   });
 }
 

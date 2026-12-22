@@ -1,3 +1,12 @@
+## Unreleased
+
+- perf: draw each parent cluster once during zoom-in animations
+- perf: skip zoom clustering animation above `maxAnimatedZoomMarkers`
+- perf: cache CRS projections across pan and fractional zoom
+- perf: reuse a single projection for culling and marker placement
+- perf: use `FadeTransition` instead of `Opacity` for cluster animations
+- feat: expose `MarkerClusterNode.markerCount` and a lightweight cluster marker list
+
 ## [8.4.3] - 22/12/2026
 
 - fix: recompute cluster tap center with padding at the final zoom when the cluster cannot divide (#253)

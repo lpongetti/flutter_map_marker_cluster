@@ -34,17 +34,13 @@ class MarkerNode extends MarkerOrClusterNode implements Marker {
   BoxConstraints? get useDimensionsInMeters => marker.useDimensionsInMeters;
 
   @override
-  Rect pixelBounds(MapCamera map) {
-    final center = map.projectAtZoom(point);
+  Rect pixelBounds(MapCamera map) => pixelBoundsFrom(map.projectAtZoom(point));
+
+  @override
+  Rect pixelBoundsFrom(Offset center) {
     final alignment = this.alignment ?? Alignment.center;
-
-    // Calculate offset from center based on alignment
-    final offsetX = width * (alignment.x - 1) * 0.5; // -1 to 0 range
-    final offsetY = height * (alignment.y - 1) * 0.5; // -1 to 0 range
-
-    final topLeft = Offset(center.dx + offsetX, center.dy + offsetY);
-    final bottomRight = Offset(topLeft.dx + width, topLeft.dy + height);
-
-    return Rect.fromPoints(topLeft, bottomRight);
+    final left = center.dx + width * (alignment.x - 1) * 0.5;
+    final top = center.dy + height * (alignment.y - 1) * 0.5;
+    return Rect.fromLTWH(left, top, width, height);
   }
 }

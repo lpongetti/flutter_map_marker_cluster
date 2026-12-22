@@ -60,4 +60,31 @@ void main() {
       expect(cluster.point.longitude, closeTo(12.5, 0.05));
     });
   });
+
+  test('markerCount and mapMarkers expose nested markers without copy', () {
+    final cluster = MarkerClusterNode(
+      zoom: 10,
+      alignment: Alignment.center,
+      predefinedSize: const Size(40, 40),
+    );
+    cluster
+      ..addChild(
+        MarkerNode(const Marker(
+          point: LatLng(40, 10),
+          child: SizedBox.shrink(),
+        )),
+        const LatLng(40, 10),
+      )
+      ..addChild(
+        MarkerNode(const Marker(
+          point: LatLng(50, 20),
+          child: SizedBox.shrink(),
+        )),
+        const LatLng(50, 20),
+      );
+
+    expect(cluster.markerCount, 2);
+    expect(cluster.mapMarkers, hasLength(2));
+    expect(cluster.mapMarkers.first.point, const LatLng(40, 10));
+  });
 }
