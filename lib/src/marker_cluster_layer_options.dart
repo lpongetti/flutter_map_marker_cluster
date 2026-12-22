@@ -121,7 +121,12 @@ class MarkerClusterLayerOptions {
   /// Cluster size
   final Size size;
 
-  /// Cluster compute size
+  /// Cluster compute size.
+  ///
+  /// Keep this callback stable across builds (for example a State field or a
+  /// top-level function). The layer rebuilds the cluster tree when the
+  /// callback identity changes, so an inline closure reclusters on every
+  /// parent rebuild.
   final Size Function(List<Marker>)? computeSize;
 
   /// Cluster anchor

@@ -41,7 +41,6 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   late int _minZoom;
   late int _currentZoom;
   late int _previousZoom;
-  late double _previousZoomDouble;
   late AnimationController _zoomController;
   late AnimationController _fitBoundController;
   late AnimationController _centerMarkerController;
@@ -66,6 +65,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   /// Set when a zoom-out transition skipped animation and callbacks still
   /// need to run after the static render.
   bool _pendingSkippedZoomOutCallbacks = false;
+
+  VoidCallback? _fitBoundListener;
+  VoidCallback? _centerMarkerListenerCallback;
 
   _MarkerClusterLayerState();
 
@@ -94,15 +96,15 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     _mapCalculator = MapCalculator(widget.mapCamera);
 
     _currentZoom = _previousZoom = widget.mapCamera.zoom.ceil();
-    _previousZoomDouble = widget.mapCamera.zoom;
     _minZoom = widget.mapCamera.minZoom?.ceil() ?? 1;
     _maxZoom = widget.mapCamera.maxZoom?.floor() ?? 20;
-    _previousZoomDouble = widget.mapCamera.zoom;
     _initializeAnimationControllers();
     _initializeClusterManager();
     _addLayers();
 
-    _zoomController.forward();
+    // Stay at the settled animation value so the first frame does not mark
+    // the layer as animating and ignore cluster/marker taps.
+    _zoomController.value = 1.0;
     super.initState();
   }
 
@@ -131,6 +133,8 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   @override
   void dispose() {
     _hoverPopupTimer?.cancel();
+    _detachFitBoundListener();
+    _detachCenterMarkerListener();
     _zoomController.dispose();
     _fitBoundController.dispose();
     _centerMarkerController.dispose();
@@ -142,6 +146,17 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   void didUpdateWidget(MarkerClusterLayer oldWidget) {
     final oldOptions = oldWidget.options;
     final newOptions = widget.options;
+    _syncAnimationDurations();
+
+    final minZoom = widget.mapCamera.minZoom?.ceil() ?? 1;
+    final maxZoom = widget.mapCamera.maxZoom?.floor() ?? 20;
+    final zoomLimitsChanged = minZoom != _minZoom || maxZoom != _maxZoom;
+    if (zoomLimitsChanged) {
+      _minZoom = minZoom;
+      _maxZoom = maxZoom;
+    }
+
+    final crsChanged = oldWidget.mapCamera.crs != widget.mapCamera.crs;
     final markersOrClusteringChanged =
         oldOptions.markers != newOptions.markers ||
             oldOptions.maxClusterRadius != newOptions.maxClusterRadius ||
@@ -152,7 +167,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
             oldOptions.computeSize != newOptions.computeSize ||
             oldOptions.useBarycenter != newOptions.useBarycenter;
 
-    if (markersOrClusteringChanged) {
+    _mapCalculator.updateCamera(widget.mapCamera);
+
+    if (markersOrClusteringChanged || crsChanged || zoomLimitsChanged) {
       spiderfyCluster = null;
       _polygon = null;
       _hoverPopupTimer?.cancel();
@@ -161,8 +178,33 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       _initializeClusterManager();
       _addLayers();
     }
-    _mapCalculator.updateCamera(widget.mapCamera);
+
+    if (widget.mapCamera.zoom != oldWidget.mapCamera.zoom) {
+      _unspiderfy();
+    }
     super.didUpdateWidget(oldWidget);
+  }
+
+  void _syncAnimationDurations() {
+    final animations = widget.options.animationsOptions;
+    _zoomController.duration = animations.zoom;
+    _fitBoundController.duration = animations.fitBound;
+    _centerMarkerController.duration = animations.centerMarker;
+    _spiderfyController.duration = animations.spiderfy;
+  }
+
+  void _detachFitBoundListener() {
+    final listener = _fitBoundListener;
+    if (listener == null) return;
+    _fitBoundController.removeListener(listener);
+    _fitBoundListener = null;
+  }
+
+  void _detachCenterMarkerListener() {
+    final listener = _centerMarkerListenerCallback;
+    if (listener == null) return;
+    _centerMarkerController.removeListener(listener);
+    _centerMarkerListenerCallback = null;
   }
 
   void _initializeClusterManager() {
@@ -196,7 +238,9 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
     final popupOptions = widget.options.popupOptions;
     return Stack(
       children: [
-        // Keep the layers in a MobileTransformStack
+        // PolygonLayer already applies its own MobileLayerTransformer.
+        if (_polygon != null) _polygon!,
+        // Keep the marker/cluster widgets in a MobileTransformStack
         MobileLayerTransformer(
           child: Stack(
             children: _buildMobileTransformStack(),
@@ -607,17 +651,10 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
   }
 
   List<Widget> _buildMobileTransformStack() {
-    if (widget.mapCamera.zoom != _previousZoomDouble) {
-      _previousZoomDouble = widget.mapCamera.zoom;
-      _unspiderfy();
-    }
-
     final zoom = widget.mapCamera.zoom.ceil();
     final layers = <Widget>[];
     final spiderfyLayers = <Widget>[];
     _zoomInAnimationParents.clear();
-
-    if (_polygon != null) layers.add(_polygon!);
 
     if (zoom < _currentZoom || zoom > _currentZoom) {
       final zoomingOut = zoom < _currentZoom;
@@ -891,12 +928,14 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       final listener = _centerMarkerListener(animation, latTween, lonTween,
           zoomTween: zoomTween);
 
+      _detachFitBoundListener();
+      _fitBoundListener = listener;
       _fitBoundController.addListener(listener);
 
       _fitBoundController.forward().then((_) {
-        _fitBoundController
-          ..removeListener(listener)
-          ..reset();
+        if (!mounted) return;
+        _detachFitBoundListener();
+        _fitBoundController.reset();
 
         if (cannotDivide && _shouldSpiderfy(cluster)) {
           _spiderfy(cluster);
@@ -937,11 +976,13 @@ class _MarkerClusterLayerState extends State<MarkerClusterLayer>
       );
 
       final listener = _centerMarkerListener(animation, latTween, lonTween);
+      _detachCenterMarkerListener();
+      _centerMarkerListenerCallback = listener;
       _centerMarkerController.addListener(listener);
       _centerMarkerController.forward().then((_) {
-        _centerMarkerController
-          ..removeListener(listener)
-          ..reset();
+        if (!mounted) return;
+        _detachCenterMarkerListener();
+        _centerMarkerController.reset();
       });
     };
   }

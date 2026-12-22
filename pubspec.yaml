@@ -13,7 +13,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_map: ^8.4.0
-  flutter_map_marker_popup: ^8.1.0
+  flutter_map_marker_popup: ^8.1.2
   latlong2: ^0.10.1
   material_ui: ^1.14.0
 

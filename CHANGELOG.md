@@ -1,11 +1,18 @@
 ## Unreleased
 
+- fix: draw the cluster polygon once; it was nested in a second `MobileLayerTransformer`
+- fix: invalidate projection cache and rebuild clusters when CRS or map min/max zoom changes
+- fix: apply updated animation durations without recreating the layer
+- fix: unspiderfy outside `build()`, and allow taps on the first frames
+- fix: remove fit/center animation listeners on dispose
 - perf: draw each parent cluster once during zoom-in animations
 - perf: skip zoom clustering animation above `maxAnimatedZoomMarkers`
 - perf: cache CRS projections across pan and fractional zoom
 - perf: reuse a single projection for culling and marker placement
 - perf: use `FadeTransition` instead of `Opacity` for cluster animations
+- perf: skip per-insert cluster recalculation while loading markers
 - feat: expose `MarkerClusterNode.markerCount` and a lightweight cluster marker list
+- docs: `computeSize` should stay stable across rebuilds
 
 ## [8.4.3] - 22/12/2026
 

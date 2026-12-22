@@ -137,18 +137,28 @@ class _ClusteringPageState extends State<ClusteringPage> {
       height: _markerSize,
       alignment: _markerAlignment,
       rotate: _markerRotate,
-      child: _markerChildBehavior
-          ? IconButton(
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.pin_drop, color: Colors.red),
-              onPressed: () => _log('Marker child tap #$id'),
-            )
-          : Icon(
-              Icons.pin_drop,
-              color: Colors.red.shade700,
-              size: _markerSize,
-            ),
+      child: _markerChild(id),
     );
+  }
+
+  Widget _markerChild(int id) {
+    if (_markerChildBehavior) {
+      return IconButton(
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.pin_drop, color: Colors.red),
+        onPressed: () => _log('Marker child tap #$id'),
+      );
+    }
+    return Icon(
+      Icons.pin_drop,
+      color: Colors.red.shade700,
+      size: _markerSize,
+    );
+  }
+
+  Size _computeClusterSize(List<Marker> markers) {
+    final side = 28.0 + min(24.0, markers.length.toDouble());
+    return Size(side, side);
   }
 
   void _replaceMarkers(List<Marker> markers) {
@@ -191,7 +201,11 @@ class _ClusteringPageState extends State<ClusteringPage> {
           height: _markerSize,
           alignment: _markerAlignment,
           rotate: _markerRotate,
-          child: marker.child,
+          child: _markerChild(
+            marker.key is ValueKey<int>
+                ? (marker.key! as ValueKey<int>).value
+                : 0,
+          ),
         ),
     ]);
   }
@@ -202,12 +216,7 @@ class _ClusteringPageState extends State<ClusteringPage> {
       maxClusterRadius: _maxClusterRadius.round(),
       disableClusteringAtZoom: _disableClusteringAtZoom.round(),
       size: Size(_clusterSize, _clusterSize),
-      computeSize: _computeSize
-          ? (markers) {
-              final side = 28.0 + min(24.0, markers.length.toDouble());
-              return Size(side, side);
-            }
-          : null,
+      computeSize: _computeSize ? _computeClusterSize : null,
       alignment: _clusterAlignment,
       useBarycenter: _useBarycenter,
       rotate: _rotate,
@@ -347,9 +356,6 @@ class _ClusteringPageState extends State<ClusteringPage> {
                     'com.github.lpongetti.flutter_map_marker_cluster_example',
               ),
               MarkerClusterLayerWidget(
-                key: ValueKey(
-                  '$_zoomAnimationMs-$_fitBoundMs-$_spiderfyMs-$_centerMarkerMs',
-                ),
                 options: _clusterOptions(),
               ),
             ],
@@ -394,6 +400,17 @@ class _ClusteringPageState extends State<ClusteringPage> {
                   onPressed: _addOneMarker,
                   icon: const Icon(Icons.add_location_alt),
                   label: const Text('Add 1'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    try {
+                      _mapController.rotate(
+                        (_mapController.camera.rotation + 30) % 360,
+                      );
+                    } catch (_) {}
+                  },
+                  icon: const Icon(Icons.rotate_right),
+                  label: const Text('Rotate map'),
                 ),
                 Text('${_markers.length} on map'),
                 DropdownButton<_MarkerDistribution>(
@@ -555,7 +572,7 @@ class _ClusteringPageState extends State<ClusteringPage> {
           }),
           _switch('markerChildBehavior', _markerChildBehavior, (v) {
             setState(() => _markerChildBehavior = v);
-            _replaceMarkers(_generateMarkers(_markers.length));
+            _rebuildMarkerWidgets();
           }),
           _slider(
             label: 'marker size',

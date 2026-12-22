@@ -76,6 +76,8 @@ dependencies:
 
 `animationsOptions.maxAnimatedZoomMarkers` skips the zoom expand/collapse animation when too many nodes would animate. The default is `80`. Set it to `0` to always animate. Cluster builders can keep using `markers.length`; the list is a lightweight view over the cluster markers.
 
+Keep `computeSize` stable across rebuilds, for example as a State method. An inline closure changes identity every build and reclusters the markers each time.
+
 ### Run the example
 
 See the `example/` folder for a working example app.

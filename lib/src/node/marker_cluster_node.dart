@@ -135,15 +135,23 @@ class MarkerClusterNode extends MarkerOrClusterNode {
 
   Size size() => _derived.size ?? predefinedSize;
 
-  void addChild(MarkerOrClusterNode child, LatLng childPoint) {
+  void addChild(
+    MarkerOrClusterNode child,
+    LatLng childPoint, {
+    bool recalculate = true,
+  }) {
     children.add(child);
     child.parent = this;
-    recalculate(recursively: false);
+    if (recalculate) {
+      this.recalculate(recursively: false);
+    }
   }
 
-  void removeChild(MarkerOrClusterNode child) {
+  void removeChild(MarkerOrClusterNode child, {bool recalculate = true}) {
     children.remove(child);
-    recalculate(recursively: false);
+    if (recalculate) {
+      this.recalculate(recursively: false);
+    }
   }
 
   void recalculate({required bool recursively}) {

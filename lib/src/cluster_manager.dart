@@ -81,7 +81,7 @@ class ClusterManager {
         final cluster =
             _gridClusters[zoom - minZoom].getNearObject(markerPoint);
         if (cluster != null) {
-          cluster.addChild(marker, marker.point);
+          cluster.addChild(marker, marker.point, recalculate: false);
           return;
         }
 
@@ -89,7 +89,7 @@ class ClusterManager {
             _gridUnclustered[zoom - minZoom].getNearObject(markerPoint);
         if (closest != null) {
           final parent = closest.parent!;
-          parent.removeChild(closest);
+          parent.removeChild(closest, recalculate: false);
 
           final newCluster = MarkerClusterNode(
             zoom: zoom,
@@ -98,8 +98,9 @@ class ClusterManager {
             computeSize: computeSize,
             useBarycenter: useBarycenter,
           )
-            ..addChild(closest, closest.point)
-            ..addChild(marker, closest.point);
+            ..addChild(closest, closest.point, recalculate: false)
+            ..addChild(marker, closest.point, recalculate: false)
+            ..recalculate(recursively: false);
 
           _gridClusters[zoom - minZoom].addObject(
             newCluster,
@@ -119,10 +120,13 @@ class ClusterManager {
               computeSize: computeSize,
               useBarycenter: useBarycenter,
             );
-            newParent.addChild(
-              lastParent,
-              lastParent.point,
-            );
+            newParent
+              ..addChild(
+                lastParent,
+                lastParent.point,
+                recalculate: false,
+              )
+              ..recalculate(recursively: false);
             lastParent = newParent;
             _gridClusters[z - minZoom].addObject(
               lastParent,
@@ -132,7 +136,7 @@ class ClusterManager {
               ),
             );
           }
-          parent.addChild(lastParent, lastParent.point);
+          parent.addChild(lastParent, lastParent.point, recalculate: false);
 
           _removeFromNewPosToMyPosGridUnclustered(closest, zoom, minZoom);
           return;
@@ -143,7 +147,7 @@ class ClusterManager {
     }
 
     //Didn't get in anything, add us to the top
-    _topClusterLevel.addChild(marker, marker.point);
+    _topClusterLevel.addChild(marker, marker.point, recalculate: false);
   }
 
   void _removeFromNewPosToMyPosGridUnclustered(
