@@ -1,4 +1,4 @@
-## Unreleased
+## [8.4.4] - 22/12/2026
 
 - fix: draw the cluster polygon once; it was nested in a second `MobileLayerTransformer`
 - fix: invalidate projection cache and rebuild clusters when CRS or map min/max zoom changes
@@ -13,6 +13,8 @@
 - perf: skip per-insert cluster recalculation while loading markers
 - feat: expose `MarkerClusterNode.markerCount` and a lightweight cluster marker list
 - docs: `computeSize` should stay stable across rebuilds
+- chore: restore `package:flutter/material.dart` and lower the Flutter floor to `>=3.27.0`
+- chore: allow `flutter_map` `>=8.3.0 <9.0.0` and `latlong2` `>=0.9.1 <0.11.0` so older Flutter SDKs can resolve compatible dependencies
 
 ## [8.4.3] - 22/12/2026
 

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 Offset removeAlignment(
     Offset pos, double width, double height, Alignment alignment) {

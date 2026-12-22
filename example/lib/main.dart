@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_map_marker_cluster_example/clustering_many_markers_page.dart';
 import 'package:flutter_map_marker_cluster_example/clustering_page.dart';
 

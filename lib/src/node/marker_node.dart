@@ -4,34 +4,25 @@ import 'package:flutter_map_marker_cluster/src/node/marker_or_cluster_node.dart'
 import 'package:latlong2/latlong.dart';
 
 // ignore: must_be_immutable
-class MarkerNode extends MarkerOrClusterNode implements Marker {
+class MarkerNode extends MarkerOrClusterNode {
   final Marker marker;
 
   MarkerNode(this.marker) : super(parent: null);
 
-  @override
   Key? get key => marker.key;
 
-  @override
   Widget get child => marker.child;
 
-  @override
   double get height => marker.height;
 
   @override
   LatLng get point => marker.point;
 
-  @override
   double get width => marker.width;
 
-  @override
   bool? get rotate => marker.rotate;
 
-  @override
   Alignment? get alignment => marker.alignment;
-
-  @override
-  BoxConstraints? get useDimensionsInMeters => marker.useDimensionsInMeters;
 
   @override
   Rect pixelBounds(MapCamera map) => pixelBoundsFrom(map.projectAtZoom(point));

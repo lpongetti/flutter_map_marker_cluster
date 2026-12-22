@@ -47,7 +47,7 @@ class AnimatedMapWidget extends MapWidget {
           child: _fadeAnimation == null
               ? childWithRotation!
               : FadeTransition(
-                  opacity: _fadeAnimation!,
+                  opacity: _fadeAnimation,
                   child: childWithRotation,
                 ),
         );
