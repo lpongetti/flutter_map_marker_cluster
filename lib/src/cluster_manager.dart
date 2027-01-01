@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/src/core/distance_grid.dart';
@@ -73,7 +75,9 @@ class ClusterManager {
 
   void addLayer(MarkerNode marker, int disableClusteringAtZoom, int maxZoom,
       int minZoom) {
-    for (var zoom = maxZoom; zoom >= minZoom; zoom--) {
+    // Above disableClusteringAtZoom nothing reads the grids
+    final startZoom = min(maxZoom, disableClusteringAtZoom);
+    for (var zoom = startZoom; zoom >= minZoom; zoom--) {
       final markerPoint =
           mapCalculator.project(marker.point, zoom: zoom.toDouble());
       if (zoom <= disableClusteringAtZoom) {
