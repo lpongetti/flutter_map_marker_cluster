@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/src/core/distance_grid.dart';
@@ -73,74 +75,73 @@ class ClusterManager {
 
   void addLayer(MarkerNode marker, int disableClusteringAtZoom, int maxZoom,
       int minZoom) {
-    for (var zoom = maxZoom; zoom >= minZoom; zoom--) {
+    // Above disableClusteringAtZoom nothing reads the grids
+    final startZoom = min(maxZoom, disableClusteringAtZoom);
+    for (var zoom = startZoom; zoom >= minZoom; zoom--) {
       final markerPoint =
           mapCalculator.project(marker.point, zoom: zoom.toDouble());
-      if (zoom <= disableClusteringAtZoom) {
-        // try find a cluster close by
-        final cluster =
-            _gridClusters[zoom - minZoom].getNearObject(markerPoint);
-        if (cluster != null) {
-          cluster.addChild(marker, marker.point, recalculate: false);
-          return;
-        }
+      // try find a cluster close by
+      final cluster = _gridClusters[zoom - minZoom].getNearObject(markerPoint);
+      if (cluster != null) {
+        cluster.addChild(marker, marker.point, recalculate: false);
+        return;
+      }
 
-        final closest =
-            _gridUnclustered[zoom - minZoom].getNearObject(markerPoint);
-        if (closest != null) {
-          final parent = closest.parent!;
-          parent.removeChild(closest, recalculate: false);
+      final closest =
+          _gridUnclustered[zoom - minZoom].getNearObject(markerPoint);
+      if (closest != null) {
+        final parent = closest.parent!;
+        parent.removeChild(closest, recalculate: false);
 
-          final newCluster = MarkerClusterNode(
-            zoom: zoom,
+        final newCluster = MarkerClusterNode(
+          zoom: zoom,
+          alignment: alignment,
+          predefinedSize: predefinedSize,
+          computeSize: computeSize,
+          useBarycenter: useBarycenter,
+        )
+          ..addChild(closest, closest.point, recalculate: false)
+          ..addChild(marker, closest.point, recalculate: false)
+          ..recalculate(recursively: false);
+
+        _gridClusters[zoom - minZoom].addObject(
+          newCluster,
+          mapCalculator.project(
+            newCluster.point,
+            zoom: zoom.toDouble(),
+          ),
+        );
+
+        // First create any new intermediate parent clusters that don't exist
+        var lastParent = newCluster;
+        for (var z = zoom - 1; z > parent.zoom; z--) {
+          final newParent = MarkerClusterNode(
+            zoom: z,
             alignment: alignment,
             predefinedSize: predefinedSize,
             computeSize: computeSize,
             useBarycenter: useBarycenter,
-          )
-            ..addChild(closest, closest.point, recalculate: false)
-            ..addChild(marker, closest.point, recalculate: false)
+          );
+          newParent
+            ..addChild(
+              lastParent,
+              lastParent.point,
+              recalculate: false,
+            )
             ..recalculate(recursively: false);
-
-          _gridClusters[zoom - minZoom].addObject(
-            newCluster,
+          lastParent = newParent;
+          _gridClusters[z - minZoom].addObject(
+            lastParent,
             mapCalculator.project(
-              newCluster.point,
-              zoom: zoom.toDouble(),
+              closest.point,
+              zoom: z.toDouble(),
             ),
           );
-
-          // First create any new intermediate parent clusters that don't exist
-          var lastParent = newCluster;
-          for (var z = zoom - 1; z > parent.zoom; z--) {
-            final newParent = MarkerClusterNode(
-              zoom: z,
-              alignment: alignment,
-              predefinedSize: predefinedSize,
-              computeSize: computeSize,
-              useBarycenter: useBarycenter,
-            );
-            newParent
-              ..addChild(
-                lastParent,
-                lastParent.point,
-                recalculate: false,
-              )
-              ..recalculate(recursively: false);
-            lastParent = newParent;
-            _gridClusters[z - minZoom].addObject(
-              lastParent,
-              mapCalculator.project(
-                closest.point,
-                zoom: z.toDouble(),
-              ),
-            );
-          }
-          parent.addChild(lastParent, lastParent.point, recalculate: false);
-
-          _removeFromNewPosToMyPosGridUnclustered(closest, zoom, minZoom);
-          return;
         }
+        parent.addChild(lastParent, lastParent.point, recalculate: false);
+
+        _removeFromNewPosToMyPosGridUnclustered(closest, zoom, minZoom);
+        return;
       }
 
       _gridUnclustered[zoom - minZoom].addObject(marker, markerPoint);
